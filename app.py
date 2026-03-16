@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""TypeKitty — The first S2S (Source-to-Slop) SaaS AI product.
+"""TypeKitty — The first S2S (Student-to-Student) SaaS AI product.
 Converts LaTeX to PDF and evaluates the output with a proprietary Slop Score™.
 """
 import os
 import uuid
 import shutil
 import subprocess
-import hashlib
 import tempfile
 from pathlib import Path
 
@@ -20,9 +19,9 @@ PDFTOTEXT_BIN = os.environ.get("PDFTOTEXT_BIN", "pdftotext")
 
 
 def compute_slop_score(text: str) -> dict:
-    """Proprietary Slop Score™ — evaluates the academic quality of a document.
-    Uses a combination of lexical density, jargon saturation, and passive-voice
-    heuristic to produce a score between 0 and 100.
+    """Proprietary Slop Score™ — detects how AI-generated a document looks.
+    Uses lexical density, AI-slop marker saturation, and repetition heuristics
+    to produce a score between 0 and 100. Higher = more AI-generated.
     """
     if not text.strip():
         return {"score": 0, "grade": "F", "verdict": "Empty document. Did you even try?"}
@@ -31,33 +30,33 @@ def compute_slop_score(text: str) -> dict:
     word_count = len(words)
     unique_ratio = len(set(w.lower() for w in words)) / max(word_count, 1)
 
-    jargon = ["synergy", "leverage", "paradigm", "holistic", "disrupt",
-              "scalable", "blockchain", "agile", "ecosystem", "stakeholder",
-              "robust", "innovative", "framework", "methodology", "optimize"]
-    jargon_hits = sum(1 for w in words if w.lower().strip(".,;:!?") in jargon)
-    jargon_density = jargon_hits / max(word_count, 1)
+    slop_markers = ["delve", "tapestry", "crucial", "landscape", "moreover",
+                    "furthermore", "notably", "underscores", "multifaceted",
+                    "nuanced", "comprehensive", "facilitate", "realm", "foster",
+                    "pivotal", "encompasses", "intricacies", "leveraging"]
+    slop_hits = sum(1 for w in words if w.lower().strip(".,;:!?") in slop_markers)
+    slop_density = slop_hits / max(word_count, 1)
 
-    passive_markers = ["is", "are", "was", "were", "been", "being", "be"]
-    passive_count = sum(1 for w in words if w.lower() in passive_markers)
-    passive_ratio = passive_count / max(word_count, 1)
+    filler = ["in conclusion", "it is important to note", "it is worth noting",
+              "in this regard", "as such", "in other words"]
+    text_lower = text.lower()
+    filler_hits = sum(1 for f in filler if f in text_lower)
 
-    seed = int(hashlib.md5(text.encode()).hexdigest()[:8], 16)
-    base = 42 + (seed % 30)
-    base += unique_ratio * 15
-    base += jargon_density * 40
-    base -= passive_ratio * 20
+    repetition = 1.0 - unique_ratio
+
+    base = 20 + repetition * 30 + slop_density * 80 + filler_hits * 8
     score = max(0, min(100, int(base)))
 
     if score >= 80:
-        grade, verdict = "A+", "Peak slop. This could be a LinkedIn post."
+        grade, verdict = "A+", "Peak slop. ChatGPT would be proud."
     elif score >= 60:
-        grade, verdict = "B", "Solid corporate energy. Needs more jargon."
+        grade, verdict = "B", "Smells like AI. Needs more 'delve' and 'tapestry'."
     elif score >= 40:
-        grade, verdict = "C", "Mid. The AI overlords are unimpressed."
+        grade, verdict = "C", "Could go either way. Suspicious but inconclusive."
     elif score >= 20:
-        grade, verdict = "D", "Barely qualifies as content. Try harder."
+        grade, verdict = "D", "Mostly human. The robots are disappointed."
     else:
-        grade, verdict = "F", "This is actual original thought. Gross."
+        grade, verdict = "F", "Original thought detected. No AI here."
 
     return {"score": score, "grade": grade, "verdict": verdict, "word_count": word_count}
 
