@@ -4,61 +4,76 @@ Converts LaTeX to PDF and evaluates the output with a proprietary Slop Score™.
 """
 import os
 import uuid
+import json
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
-from flask import Flask, render_template, request, jsonify, send_file, abort
+import requests
+from dotenv import load_dotenv
+from flask import Flask, render_template, request as flask_request, jsonify, send_file, abort
+
+load_dotenv()
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # 2 MB upload limit
 
+CLAUDE_API_KEY = os.environ.get("CLAUDE_API_KEY")
+CLAUDE_API_URL = "https://api.anthropic.com/v1/messages"
+CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-4-6")
 PDFLATEX_BIN = os.environ.get("PDFLATEX_BIN", "pdflatex")
 PDFTOTEXT_BIN = os.environ.get("PDFTOTEXT_BIN", "pdftotext")
 
+SLOP_SYSTEM_PROMPT = """You are the Slop Score™ engine. You evaluate text for signs of AI generation.
+Analyze the provided document text and return a JSON object with exactly these fields:
+- "score": integer 0-100 (0 = clearly human, 100 = peak AI slop)
+- "grade": one of "F", "D", "C", "B", "A+"
+- "verdict": a short, snarky one-liner about the AI-ness of the text
+- "word_count": the number of words in the input
+
+Look for: repetitive phrasing, hedging language ("it is important to note"),
+buzzwords ("delve", "tapestry", "nuanced", "multifaceted", "crucial", "landscape"),
+lack of genuine opinion, and that unmistakable ChatGPT energy.
+
+Return ONLY valid JSON, no markdown fences, no explanation."""
+
 
 def compute_slop_score(text: str) -> dict:
-    """Proprietary Slop Score™ — detects how AI-generated a document looks.
-    Uses lexical density, AI-slop marker saturation, and repetition heuristics
-    to produce a score between 0 and 100. Higher = more AI-generated.
-    """
+    """Evaluate text for AI-generation markers using Claude."""
+    word_count = len(text.split())
+
     if not text.strip():
-        return {"score": 0, "grade": "F", "verdict": "Empty document. Did you even try?"}
+        return {"score": 0, "grade": "F", "verdict": "Empty document. Did you even try?", "word_count": 0}
 
-    words = text.split()
-    word_count = len(words)
-    unique_ratio = len(set(w.lower() for w in words)) / max(word_count, 1)
+    if not CLAUDE_API_KEY:
+        return {"score": -1, "grade": "?", "verdict": "API key not configured", "word_count": word_count}
 
-    slop_markers = ["delve", "tapestry", "crucial", "landscape", "moreover",
-                    "furthermore", "notably", "underscores", "multifaceted",
-                    "nuanced", "comprehensive", "facilitate", "realm", "foster",
-                    "pivotal", "encompasses", "intricacies", "leveraging"]
-    slop_hits = sum(1 for w in words if w.lower().strip(".,;:!?") in slop_markers)
-    slop_density = slop_hits / max(word_count, 1)
-
-    filler = ["in conclusion", "it is important to note", "it is worth noting",
-              "in this regard", "as such", "in other words"]
-    text_lower = text.lower()
-    filler_hits = sum(1 for f in filler if f in text_lower)
-
-    repetition = 1.0 - unique_ratio
-
-    base = 20 + repetition * 30 + slop_density * 80 + filler_hits * 8
-    score = max(0, min(100, int(base)))
-
-    if score >= 80:
-        grade, verdict = "A+", "Peak slop. ChatGPT would be proud."
-    elif score >= 60:
-        grade, verdict = "B", "Smells like AI. Needs more 'delve' and 'tapestry'."
-    elif score >= 40:
-        grade, verdict = "C", "Could go either way. Suspicious but inconclusive."
-    elif score >= 20:
-        grade, verdict = "D", "Mostly human. The robots are disappointed."
-    else:
-        grade, verdict = "F", "Original thought detected. No AI here."
-
-    return {"score": score, "grade": grade, "verdict": verdict, "word_count": word_count}
+    try:
+        resp = requests.post(
+            CLAUDE_API_URL,
+            headers={
+                "x-api-key": CLAUDE_API_KEY,
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+            },
+            json={
+                "model": CLAUDE_MODEL,
+                "max_tokens": 256,
+                "system": SLOP_SYSTEM_PROMPT,
+                "messages": [
+                    {"role": "user", "content": f"Evaluate this document for AI generation:\n\n{text[:4000]}"}
+                ],
+            },
+            timeout=15,
+        )
+        resp.raise_for_status()
+        raw = resp.json()["content"][0]["text"].strip()
+        result = json.loads(raw)
+        result["word_count"] = word_count
+        return result
+    except Exception:
+        return {"score": -1, "grade": "?", "verdict": "Slop engine unavailable", "word_count": word_count}
 
 
 def compile_latex(latex_source: str) -> tuple[Path, str]:
@@ -67,7 +82,7 @@ def compile_latex(latex_source: str) -> tuple[Path, str]:
     """
     work_dir = Path(tempfile.mkdtemp(prefix="typekitty_"))
     tex_file = work_dir / "document.tex"
-    tex_file.write_text(latex_source) #TODO: Remember to blacklist certain commands
+    tex_file.write_text(latex_source)
 
     result = subprocess.run(
         [PDFLATEX_BIN, "-interaction=nonstopmode", "-output-directory", str(work_dir), str(tex_file)],
@@ -101,7 +116,7 @@ def index():
 
 @app.route("/api/convert", methods=["POST"])
 def convert():
-    data = request.get_json(silent=True)
+    data = flask_request.get_json(silent=True)
     if not data or "latex" not in data:
         return jsonify({"error": "Missing 'latex' field"}), 400
 
@@ -146,7 +161,7 @@ def get_pdf(job_id):
 
 @app.route("/health")
 def health():
-    return jsonify({"status": "ok", "service": "typekitty"})
+    return jsonify({"status": "ok", "service": "typekitty", "ai_configured": bool(CLAUDE_API_KEY)})
 
 
 if __name__ == "__main__":
