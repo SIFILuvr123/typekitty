@@ -14,10 +14,12 @@ import requests
 from dotenv import load_dotenv
 from flask import Flask, render_template, request as flask_request, jsonify, send_file, abort
 
-load_dotenv()
+ENV_PATH = Path(__file__).resolve().parent / ".env"
+load_dotenv(ENV_PATH)
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # 2 MB upload limit
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-fallback")
 
 CLAUDE_API_KEY = os.environ.get("CLAUDE_API_KEY")
 CLAUDE_API_URL = "https://api.anthropic.com/v1/messages"
@@ -161,7 +163,12 @@ def get_pdf(job_id):
 
 @app.route("/health")
 def health():
-    return jsonify({"status": "ok", "service": "typekitty", "ai_configured": bool(CLAUDE_API_KEY)})
+    return jsonify({
+        "status": "ok",
+        "service": "typekitty",
+        "ai_configured": bool(CLAUDE_API_KEY),
+        "env_loaded": ENV_PATH.exists(),
+    })
 
 
 if __name__ == "__main__":

@@ -32,12 +32,20 @@ pip install -r requirements.txt
 # Ubuntu/Debian: apt install texlive-latex-base poppler-utils
 # macOS: brew install --cask mactex && brew install poppler
 
+# Set up your .env (the app loads it from the project root via python-dotenv)
+cp .env.example .env
+# Edit .env and add your Claude API key for the Slop Score feature
+
 # Run
 python app.py
 # → http://localhost:8000
 ```
 
 ## Docker
+
+The Dockerfile sets `WORKDIR /app` and copies everything there. The app loads
+secrets from `/app/.env` at startup via `load_dotenv()`. Mount or bake your
+`.env` into the image for production.
 
 ```bash
 docker build -t typekitty .
