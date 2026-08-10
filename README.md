@@ -3,7 +3,7 @@
 > **The first S2S (Student-to-Student) SaaS AI product.**
 
 Paste your LaTeX, get a beautiful PDF back — plus a **Slop Score™** that measures
-how corporate your writing really is.
+how "AI" your writing really is.
 
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![Flask](https://img.shields.io/badge/flask-3.1-green)
