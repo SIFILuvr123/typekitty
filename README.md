@@ -1,6 +1,6 @@
 # 🐱 TypeKitty
 
-> **The first S2S (Source-to-Slop) SaaS AI product.**
+> **The first S2S (Student-to-Student) SaaS AI product.**
 
 Paste your LaTeX, get a beautiful PDF back — plus a **Slop Score™** that measures
 how corporate your writing really is.
