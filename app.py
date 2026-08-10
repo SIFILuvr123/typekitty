@@ -68,7 +68,7 @@ def compile_latex(latex_source: str) -> tuple[Path, str]:
     """
     work_dir = Path(tempfile.mkdtemp(prefix="typekitty_"))
     tex_file = work_dir / "document.tex"
-    tex_file.write_text(latex_source)
+    tex_file.write_text(latex_source) #TODO: Remember to blacklist certain commands
 
     result = subprocess.run(
         [PDFLATEX_BIN, "-interaction=nonstopmode", "-output-directory", str(work_dir), str(tex_file)],
