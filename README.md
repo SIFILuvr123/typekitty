@@ -32,7 +32,7 @@ pip install -r requirements.txt
 # Ubuntu/Debian: apt install texlive-latex-base poppler-utils
 # macOS: brew install --cask mactex && brew install poppler
 
-# Set up your .env (the app loads it from the project root via python-dotenv)
+# Set up your .env. (Ex: we hosted it on /app/.env) (the app loads it from the project root via python-dotenv)
 cp .env.example .env
 # Edit .env and add your Claude API key for the Slop Score feature
 
