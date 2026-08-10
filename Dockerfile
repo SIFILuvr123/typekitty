@@ -8,7 +8,8 @@ RUN apt-get update && \
         poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
+# .env should be mounted or baked in at /app/.env — contains CLAUDE_API_KEY
+WORKDIR /app 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
